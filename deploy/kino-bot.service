@@ -1,0 +1,32 @@
+# systemd xizmati: botni serverda 24/7 ishlatadi.
+# Server yoqilganda bot o'zi ishga tushadi, to'xtab qolsa 5 soniyada qayta yoqiladi.
+#
+# O'rnatish (README.md dagi 4-qadam):
+#   sudo cp /opt/kino-bot/deploy/kino-bot.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now kino-bot
+
+[Unit]
+Description=Telegram Kino Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kinobot
+Group=kinobot
+WorkingDirectory=/opt/kino-bot
+ExecStart=/opt/kino-bot/.venv/bin/python main.py
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+# Xavfsizlik: bot faqat o'z papkasiga yoza oladi.
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/kino-bot
+
+[Install]
+WantedBy=multi-user.target

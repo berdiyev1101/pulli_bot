@@ -1,0 +1,23 @@
+# Maxfiy sozlamalar — hech qachon git'ga tushmasin
+.env
+
+# Virtual muhit
+.venv/
+venv/
+
+# Python kesh
+__pycache__/
+*.py[cod]
+
+# Ma'lumotlar bazasi va loglar
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite3
+logs/
+*.log
+
+# IDE
+.idea/
+.vscode/

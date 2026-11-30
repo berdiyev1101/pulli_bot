@@ -1,0 +1,14 @@
+# Railway'ga yuklanmaydigan fayllar (.gitignore dagilar ham yuklanmaydi).
+.env
+.venv/
+__pycache__/
+logs/
+backups/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+tests/
+check_setup.py
+start_bot.bat
+deploy/
