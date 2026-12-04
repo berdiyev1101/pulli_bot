@@ -85,6 +85,12 @@ class Database:
     def __init__(self, path: Path) -> None:
         self._path = path
         self._conn: aiosqlite.Connection | None = None
+        # Bazaga yozilgan o'zgarishlar hisoblagichi (zaxira nusxa olish uchun).
+        self.changes = 0
+
+    @property
+    def path(self) -> Path:
+        return self._path
 
     @property
     def conn(self) -> aiosqlite.Connection:
@@ -113,6 +119,8 @@ class Database:
         """INSERT/UPDATE/DELETE bajaradi. O'zgargan qatorlar sonini qaytaradi."""
         cursor = await self.conn.execute(sql, params)
         try:
+            if cursor.rowcount > 0:
+                self.changes += 1
             return cursor.rowcount
         finally:
             await cursor.close()
@@ -121,6 +129,7 @@ class Database:
         """INSERT bajaradi. Yangi qatorning ID raqamini qaytaradi."""
         cursor = await self.conn.execute(sql, params)
         try:
+            self.changes += 1
             return cursor.lastrowid or 0
         finally:
             await cursor.close()

@@ -97,6 +97,10 @@ class Config:
     default_channels: tuple[str, ...]
     db_path: Path
     log_level: str
+    # Render: bazaning zaxirasi saqlanadigan yopiq kanal ID raqami (-100...).
+    backup_chat_id: int | None = None
+    # Render: tekshiruv (health) sahifasi ochiladigan port. Kompyuterda kerak emas.
+    web_port: int | None = None
 
     def is_admin(self, user_id: int | None) -> bool:
         """Foydalanuvchi admin ekanligini Telegram ID orqali tekshiradi."""
@@ -107,6 +111,21 @@ def _default_db_path() -> str:
     """Railway'da Volume ulangan bo'lsa, baza o'sha diskda saqlanadi."""
     volume = os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
     return str(Path(volume) / "kino_bot.db") if volume else "kino_bot.db"
+
+
+def _parse_optional_int(name: str, *, negative: bool = False) -> int | None:
+    value = os.getenv(name, "").strip()
+    if not value:
+        return None
+    try:
+        number = int(value)
+    except ValueError:
+        raise ConfigError(f"{name} faqat raqamdan iborat bo'lishi kerak: {value!r}") from None
+    if negative and number >= 0:
+        raise ConfigError(f"{name} kanal ID raqami bo'lishi kerak (-100 bilan boshlanadi).")
+    if not negative and not 0 < number < 65536:
+        raise ConfigError(f"{name} noto'g'ri port raqami: {value!r}")
+    return number
 
 
 def load_config() -> Config:
@@ -146,6 +165,8 @@ def load_config() -> Config:
         default_channels=_parse_channels(os.getenv("DEFAULT_CHANNELS", "")),
         db_path=db_path,
         log_level=log_level,
+        backup_chat_id=_parse_optional_int("BACKUP_CHAT_ID", negative=True),
+        web_port=_parse_optional_int("PORT"),
     )
 
 

@@ -18,6 +18,7 @@ from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand
+from aiohttp import web
 
 from config import BASE_DIR, Config, config
 from database import Database
@@ -32,7 +33,7 @@ from handlers import (
 )
 from middlewares.subscription import SubscriptionMiddleware
 from middlewares.user import UserMiddleware
-from services import channel_service
+from services import backup_service, channel_service
 
 logger = logging.getLogger("kino_bot")
 
@@ -124,6 +125,26 @@ def restore_seed_database(config: Config) -> None:
     logger.warning("Eski baza ko'chirildi: %s -> %s", SEED_DB, config.db_path)
 
 
+async def start_web_server(port: int) -> web.AppRunner:
+    """Render va UptimeRobot uchun oddiy tekshiruv sahifasi: GET / -> "OK".
+
+    Render bepul tarifida 15 daqiqa davomida sahifaga hech kim kirmasa, server
+    uxlab qoladi. UptimeRobot har 5 daqiqada shu sahifani ochib turadi.
+    """
+
+    async def health(_: web.Request) -> web.Response:
+        return web.Response(text="OK")
+
+    app = web.Application()
+    app.router.add_get("/", health)
+    app.router.add_get("/health", health)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", port).start()
+    logger.info("Tekshiruv sahifasi ishga tushdi: port %s", port)
+    return runner
+
+
 async def main() -> None:
     setup_logging(config.log_level)
 
@@ -131,21 +152,59 @@ async def main() -> None:
         logger.critical("ADMIN_IDS bo'sh. Admin Telegram ID raqamini sozlamalarga yozing.")
         sys.exit(1)
 
-    restore_seed_database(config)
-    db = Database(config.db_path)
-    await db.connect()
-
     bot = Bot(
         token=config.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
+    web_runner = await start_web_server(config.web_port) if config.web_port else None
+
+    if config.backup_chat_id is not None:
+        # Tiklashda xato bo'lsa, bot bo'sh baza bilan ISHGA TUSHMAYDI — aks holda
+        # bo'sh baza kanaldagi haqiqiy zaxiraning o'rniga yozilib qolardi.
+        try:
+            await backup_service.restore(bot, config.backup_chat_id, config.db_path)
+        except Exception:
+            logger.critical(
+                "Bazani Telegram zaxirasidan tiklab bo'lmadi. Bot kanalda admin ekanini "
+                "va BACKUP_CHAT_ID to'g'riligini tekshiring.",
+                exc_info=True,
+            )
+            await bot.session.close()
+            sys.exit(1)
+
+    restore_seed_database(config)
+    db = Database(config.db_path)
+    await db.connect()
+
+    backup: backup_service.TelegramBackup | None = None
+    backup_task: asyncio.Task[None] | None = None
+    if config.backup_chat_id is not None:
+        backup = backup_service.TelegramBackup(bot, db, config.backup_chat_id)
+        await backup.start()
+        backup_task = asyncio.create_task(backup.run())
+
     dp = build_dispatcher(db, config)
 
     try:
         await bot.delete_webhook()
-        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+        await dp.start_polling(
+            bot,
+            allowed_updates=dp.resolve_used_update_types(),
+            close_bot_session=False,
+        )
     finally:
+        if backup_task is not None:
+            backup_task.cancel()
+        if backup is not None:
+            # Server to'xtatilayotganda oxirgi o'zgarishlar ham saqlanib qolsin.
+            try:
+                await backup.backup()
+            except Exception:
+                logger.exception("Oxirgi zaxira nusxani yuklab bo'lmadi.")
         await db.close()
+        await bot.session.close()
+        if web_runner is not None:
+            await web_runner.cleanup()
         logger.info("Bot to'xtatildi.")
 
 

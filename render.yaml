@@ -1,0 +1,27 @@
+# Render Blueprint: bepul "Web Service" sifatida ishlaydi.
+# Maxfiy qiymatlar (sync: false) Render panelida qo'lda kiritiladi.
+services:
+  - type: web
+    name: kino-bot
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /health
+    # Bir vaqtda faqat bitta nusxa ishlashi kerak (aks holda Telegram xato beradi).
+    numInstances: 1
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: BACKUP_CHAT_ID
+        sync: false
+      - key: DEFAULT_CHANNELS
+        value: "@asilmediauzb1"
+      - key: LOG_LEVEL
+        value: INFO

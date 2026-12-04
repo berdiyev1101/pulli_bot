@@ -49,6 +49,26 @@ ishlasa, ular bir-biriga xalaqit beradi (logda `Conflict` xatosi chiqadi).
 .venv\Scripts\python -m unittest discover -s tests -t . -v
 ```
 
+## 24/7 ishlatish — Render (bepul) + UptimeRobot
+
+Render'ning bepul tarifida disk vaqtinchalik: server qayta ishga tushganda baza
+o'chib ketadi. Shuning uchun baza avtomatik ravishda yopiq Telegram kanalga
+zaxiralanadi va ishga tushishda o'sha yerdan tiklanadi.
+
+1. **Zaxira kanali.** Telegramda yopiq kanal yarating va botni unga admin qiling.
+   Bot boshqa joyda ishlamayotganda kompyuterda ishga tushiring:
+   `python setup_backup.py`. U `BACKUP_CHAT_ID` qiymatini chiqarib beradi.
+   Kanaldagi qadalgan faylni o'chirmang!
+2. **Render.** render.com → *New → Blueprint* → GitHub'dagi `pulli_bot` repo.
+   `render.yaml` o'qiladi. So'ralganda `BOT_TOKEN`, `ADMIN_IDS` va
+   `BACKUP_CHAT_ID` qiymatlarini kiriting.
+3. **UptimeRobot.** uptimerobot.com → *Add New Monitor* → HTTP(s),
+   URL: `https://<servis-nomi>.onrender.com/health`, interval: 5 daqiqa.
+   Shunda server uxlab qolmaydi.
+
+Bot bir vaqtda faqat bitta joyda ishlashi kerak: Render'da ishga tushgach,
+kompyuterdagi botni yoqmang.
+
 ## 24/7 ishlatish — Linux server (VPS)
 
 Kompyuter o'chsa yoki internet uzilsa, bot ham to'xtaydi. Doimiy ishlashi uchun
